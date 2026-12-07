@@ -1,11 +1,13 @@
 package com.jarvis.client.hud;
 
+import com.jarvis.JarvisMod;
 import com.jarvis.item.JarvisGlassesItem;
 import com.jarvis.client.JarvisClient;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.font.TextRenderer;
 import net.minecraft.client.gui.DrawContext;
 import net.minecraft.client.network.ClientPlayerEntity;
+import net.minecraft.client.sound.PositionedSoundInstance;
 import net.minecraft.client.util.math.MatrixStack;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.mob.Angerable;
@@ -27,13 +29,13 @@ import java.util.Locale;
 
 /** Draws the J.A.R.V.I.S overlay while the glasses are worn. */
 public final class JarvisHud {
-    private static final int BG = 0xB0071A24;
-    private static final int BORDER = 0xFF39E8F5;
-    private static final int TITLE = 0xFF8EF6FF;
-    private static final int TEXT = 0xFFC8F7FB;
-    private static final int GOOD = 0xFF55FF77;
-    private static final int WARN = 0xFFFFCC33;
-    private static final int BAD = 0xFFFF5555;
+    static final int BG = 0xB0071A24;
+    static final int BORDER = 0xFF39E8F5;
+    static final int TITLE = 0xFF8EF6FF;
+    static final int TEXT = 0xFFC8F7FB;
+    static final int GOOD = 0xFF55FF77;
+    static final int WARN = 0xFFFFCC33;
+    static final int BAD = 0xFFFF5555;
 
     private static final float S = 0.75f; // text scale
     private static final int LH = 8;      // line height
@@ -43,7 +45,7 @@ public final class JarvisHud {
     private static int tickCount = 0;
     private static LivingEntity nearest = null;
 
-    private record Line(String text, int color) {}
+    record Line(String text, int color) {}
 
     private JarvisHud() {}
 
@@ -62,6 +64,9 @@ public final class JarvisHud {
             return;
         }
         bootTicks++;
+        if (bootTicks == 1) {
+            mc.getSoundManager().play(PositionedSoundInstance.master(JarvisMod.JARVIS_ONLINE_SOUND, 1.0f, 1.0f));
+        }
         tickCount++;
         MINIMAP.tick(mc);
         if (tickCount % 5 == 0) nearest = findNearest(mc);
@@ -85,6 +90,8 @@ public final class JarvisHud {
         int leftBottom = drawTerrain(ctx, tr, mc, 6, 6, f);
         drawEnvironment(ctx, tr, mc, 6, leftBottom + 4, f);
         drawStatus(ctx, tr, mc, sw, f);
+        DropScan.drawPanel(ctx, tr, mc, sw, f);
+        PerimeterScan.drawPanel(ctx, tr, mc, sw, sh, f);
         drawTarget(ctx, tr, mc, sw, sh, tickDelta, f);
     }
 
@@ -143,6 +150,8 @@ public final class JarvisHud {
         List<Line> lines = new ArrayList<>();
         lines.add(new Line("PLAYER STATUS", TITLE));
         lines.add(new Line("ARMOR: " + p.getArmor(), TEXT));
+        boolean xray = XRay.isOn(mc);
+        lines.add(new Line(xray ? "X-RAY: ON (" + XRay.oreCount() + " ORES)" : "X-RAY: OFF [X]", xray ? GOOD : TEXT));
 
         lines.add(new Line("POTION EFFECTS:", TEXT));
         List<StatusEffectInstance> effects = new ArrayList<>(p.getStatusEffects());
@@ -199,7 +208,11 @@ public final class JarvisHud {
         ctx.fill(cx - 90, cy, cx - 30, cy + 1, lc);
         ctx.fill(cx + 30, cy, cx + 90, cy + 1, lc);
 
-        if (t == null) return;
+        if (t == null) {
+            List<Line> bl = BlockScan.lines(mc, tickDelta);
+            if (bl != null) drawPanel(ctx, tr, cx - 66, cy + r + 10, 132, bl, f);
+            return;
+        }
 
         ClientPlayerEntity p = mc.player;
         float hp = t.getHealth();
@@ -260,7 +273,7 @@ public final class JarvisHud {
         return "PASSIVE";
     }
 
-    private static int typeColor(LivingEntity e) {
+    public static int typeColor(LivingEntity e) {
         return switch (typeName(e)) {
             case "HOSTILE" -> BAD;
             case "NEUTRAL" -> WARN;
@@ -275,7 +288,7 @@ public final class JarvisHud {
                 .orElse("UNKNOWN");
     }
 
-    private static int drawPanel(DrawContext ctx, TextRenderer tr, int x, int y, int w, List<Line> lines, float f) {
+    static int drawPanel(DrawContext ctx, TextRenderer tr, int x, int y, int w, List<Line> lines, float f) {
         int h = lines.size() * LH + 8;
         ctx.fill(x, y, x + w, y + h, fade(BG, f));
         ctx.drawBorder(x, y, w, h, fade(BORDER, f));

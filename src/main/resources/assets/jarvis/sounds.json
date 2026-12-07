@@ -1,0 +1,8 @@
+{
+  "jarvis_online": {
+    "sounds": ["jarvis:jarvis_online"]
+  },
+  "jarvis_scan": {
+    "sounds": ["jarvis:jarvis_scan"]
+  }
+}
